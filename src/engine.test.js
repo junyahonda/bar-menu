@@ -70,6 +70,15 @@ test("every recognized drink-section heading is usable evidence for unpriced hou
     assert.equal(parseMenu(heading + "\nSunset")[0]?.name, "Sunset");
   }
 });
+test("zero-proof sections qualify names without hiding alcoholic ingredients", () => {
+  const drinks = parseMenu(
+    "ZERO PROOF\nGin & Tonic\nWhiskey Sour\nG&T — gin, lime\nCOCKTAILS\nG&T",
+  );
+  assert.deepEqual(
+    drinks.map((d) => analyzeDrink(d).spirits),
+    [["Alcohol-free"], ["Alcohol-free"], ["Gin"], ["Gin"]],
+  );
+});
 test("menu text and individual drink fields have bounded lengths", () => {
   assert.throws(
     () => parseMenu("Margarita $14\nTequila, lime\n" + "x".repeat(50_000)),
