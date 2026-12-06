@@ -1,3 +1,11 @@
+import {
+  checkMenuText,
+  meaningfulDrinkName,
+  shortDrinkName,
+  MAX_DRINK_NAME,
+  MAX_DRINK_DESCRIPTION,
+} from "./menu-input.js";
+
 export const SPIRITS = [
   "Gin",
   "Tequila",
@@ -218,7 +226,7 @@ export const RECIPES = [
     "gin, lemon, sugar, soda",
   ),
   recipe(
-    "gin and tonic|gin & tonic",
+    "gin and tonic|gin & tonic|g&t|g+t",
     "Gin",
     35,
     "Medium",
@@ -352,6 +360,30 @@ export const RECIPES = [
     "Strong",
     "Creamy,Coffee",
     "vodka, coffee liqueur, cream",
+  ),
+  recipe(
+    "b&b|b+b|b and b",
+    "Brandy+Liqueur",
+    60,
+    "Strong",
+    "Herbal,Spiced",
+    "brandy, Bénédictine",
+  ),
+  recipe(
+    "7 & 7|7+7|seven and seven",
+    "Whiskey",
+    65,
+    "Light",
+    "Citrus,Refreshing",
+    "whiskey, lemon-lime soda",
+  ),
+  recipe(
+    "b-52|b52|b 52",
+    "Liqueur",
+    85,
+    "Strong",
+    "Coffee,Creamy",
+    "coffee liqueur, Irish cream, orange liqueur",
   ),
   recipe(
     "ranch water",
@@ -511,10 +543,16 @@ export function analyzeDrink(drink) {
       value,
     );
   // A zero-proof mixer does not make the whole cocktail alcohol-free.
-  const alcoholicText = [drink.name, drink.description || ""]
-    .flatMap((part, index) =>
-      index === 0 ? [part] : part.split(/[,;|]|\s+(?:and|with|[+&])\s+/i),
-    )
+  const parts = [drink.name, drink.description || ""].flatMap((part, index) =>
+    index === 0
+      ? part.split(/\s+with\s+/i)
+      : part.split(/[,;|]|\s+(?:and|with|[+&])\s+/i),
+  );
+  const alcoholFreeText = parts.filter(declaresAlcoholFree).join(" ");
+  const substitutedSpirits = SPIRITS.filter((spirit) =>
+    aliases[spirit].some((word) => contains(alcoholFreeText, word)),
+  );
+  const alcoholicText = parts
     .filter((part) => !declaresAlcoholFree(part))
     .join(" ");
   const explicitSpirits = SPIRITS.filter(
@@ -536,11 +574,28 @@ export function analyzeDrink(drink) {
     ),
   );
   const namedBases = named?.spirit.split("+") || [];
+  const namedPrimaryBases = namedBases.filter((spirit) =>
+    ["Gin", "Tequila", "Mezcal", "Rum", "Vodka", "Whiskey", "Brandy"].includes(
+      spirit,
+    ),
+  );
   // Infer only missing components, never override a fully listed variation.
-  const inferBases = listedBases.length < namedBases.length;
+  const inferredPrimary =
+    listedBases.length < namedPrimaryBases.length ? namedPrimaryBases : [];
+  const inferredSecondary = namedBases.filter(
+    (spirit) =>
+      !namedPrimaryBases.includes(spirit) &&
+      (namedPrimaryBases.length || !listedBases.length),
+  );
   const spirits = alcoholFree
     ? ["Alcohol-free"]
-    : [...new Set([...(inferBases ? namedBases : []), ...explicitSpirits])];
+    : [
+        ...new Set([
+          ...inferredPrimary.filter((s) => !substitutedSpirits.includes(s)),
+          ...explicitSpirits,
+          ...inferredSecondary.filter((s) => !substitutedSpirits.includes(s)),
+        ]),
+      ];
   const tags = [
     ...new Set([
       ...(named?.flavors || []),
@@ -635,16 +690,21 @@ export function rankDrinks(drinks, profile) {
     .sort((a, b) => a.avoided - b.avoided || b.score - a.score);
 }
 export function parseMenu(text) {
-  const lines = text
+  const lines = checkMenuText(text)
     .split(/\r?\n/)
     .map((l) => l.replace(/\t/g, " ").trim())
     .filter(Boolean);
   const drinks = [];
   let current = null;
-  const heading =
-    /^(cocktails?|classics?|signatures?|drinks?|menu|nightcap|highballs?|spritz(?:es)?|zero proof|alcohol.free|the .+ (?:bar|room|club)|prices? .*)$/i;
+  let alcoholFreeSection = false;
+  const sectionHeading =
+    /^(?:(?:classic|signature|house|seasonal|tropical|alcoholic) (?:cocktails|drinks)|cocktails?|mocktails?|classics?|signatures?|drinks?|menu|highballs?|spritz(?:es)?|zero[- ]proof(?: (?:cocktails|drinks))?|alcohol.free(?: (?:cocktails|drinks))?|non.alcoholic(?: (?:cocktails|drinks))?)$/i;
+  const heading = (line) =>
+    sectionHeading.test(line) ||
+    /^(?:nightcap|the .+ (?:bar|room|club)|prices? .*)$/i.test(line);
   const separator = /\s*[|–—]\s*|\s+-\s+/;
   const knownName = (line) =>
+    shortDrinkName(line) ||
     RECIPES.some((recipe) => recipe.names.some((name) => contains(line, name)));
   const ingredientWords = new Set(
     [
@@ -709,11 +769,35 @@ export function parseMenu(text) {
     return !priced && ingredientList(line);
   };
   const flush = () => {
-    if (current?.name) drinks.push(current);
+    if (current?.name && meaningfulDrinkName(current.name)) {
+      if (
+        alcoholFreeSection &&
+        !/\b(?:zero.proof|alcohol.free|non.alcoholic|mocktail|virgin)\b/i.test(
+          current.name,
+        )
+      ) {
+        const qualified = { ...current, name: current.name + " (zero-proof)" };
+        // Do not manufacture an alcohol-free claim when listed ingredients
+        // contradict the section. The normal spirit warning takes precedence.
+        if (analyzeDrink(qualified).spirits.includes("Alcohol-free"))
+          current = qualified;
+      }
+      if (current.name.length > MAX_DRINK_NAME)
+        throw new RangeError(
+          "A drink name is too long. Use 120 characters or fewer per name.",
+        );
+      if (current.description.length > MAX_DRINK_DESCRIPTION)
+        throw new RangeError(
+          "A drink description is too long. Use 1,000 characters or fewer per drink.",
+        );
+      drinks.push(current);
+    }
     current = null;
   };
   const start = (name, description = "", price = "") => {
     flush();
+    // A section qualifier must never turn an invalid OCR fragment into a name.
+    if (!meaningfulDrinkName(name.trim())) return;
     current = {
       id: crypto.randomUUID(),
       name: name.trim(),
@@ -722,8 +806,10 @@ export function parseMenu(text) {
     };
   };
   for (const [index, line] of lines.entries()) {
-    if (heading.test(line)) {
+    if (heading(line)) {
       flush();
+      alcoholFreeSection =
+        /^(?:mocktails?|zero[- ]proof|alcohol.free|non.alcoholic)/i.test(line);
       continue;
     }
     // Ignore an introductory venue line, but never a recognized cocktail name.
@@ -733,9 +819,7 @@ export function parseMenu(text) {
       !descriptionLine(line) &&
       !/[$€£\d]|[|–—]/.test(line) &&
       lines[1] &&
-      (knownName(lines[1]) ||
-        separator.test(lines[1]) ||
-        heading.test(lines[1]))
+      (knownName(lines[1]) || separator.test(lines[1]) || heading(lines[1]))
     )
       continue;
     let price = line.match(
@@ -745,9 +829,10 @@ export function parseMenu(text) {
     if (
       price &&
       !/[$€£.,]/.test(price[0]) &&
-      RECIPES.some((r) =>
-        r.names.some((name) => normalize(name) === normalize(line)),
-      )
+      (shortDrinkName(line) ||
+        RECIPES.some((r) =>
+          r.names.some((name) => normalize(name) === normalize(line)),
+        ))
     )
       price = null;
     if (price) {
@@ -785,7 +870,20 @@ export function parseMenu(text) {
     } else start(line);
   }
   flush();
-  return drinks.slice(0, 100);
+  // Alphabetic prose is not necessarily a menu: require at least one menu
+  // signal, while keeping unknown house names inside a real menu editable.
+  const menuEvidence =
+    lines.some((line) => sectionHeading.test(line)) ||
+    drinks.some(
+      (drink) =>
+        drink.price ||
+        shortDrinkName(drink.name) ||
+        analyzeDrink(drink).known ||
+        /\b(?:cocktail|mocktail|fizz|sour|smash|spritz|highball|mule|gimlet|cooler|sling|tonic|toddy|punch|special)\b/i.test(
+          drink.name,
+        ),
+    );
+  return menuEvidence ? drinks.slice(0, 100) : [];
 }
 export const SAMPLES = [
   {

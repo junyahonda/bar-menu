@@ -23,7 +23,27 @@ export async function preprocessImage(file) {
   context.putImageData(data, 0, 0);
   return canvas;
 }
-export async function recognizeMenu(file, onProgress) {
+const OCR_CONNECTION_MESSAGE =
+  "Reading a menu photo needs an internet connection the first time to load its reader. Connect and try again, or paste menu text — that works offline.";
+
+export function ocrErrorMessage(error, online = true) {
+  if (
+    online === false ||
+    error?.message === OCR_CONNECTION_MESSAGE ||
+    /failed to fetch|network|download|(?:load|fetch|import).*(?:worker|script|language|wasm|module|traineddata)|(?:worker|language|traineddata|wasm).*(?:fail|error)/i.test(
+      String(error?.message || error),
+    )
+  )
+    return OCR_CONNECTION_MESSAGE;
+  return "We couldn’t read this photo. Try a clear JPG or PNG, or paste the menu text below.";
+}
+
+export async function recognizeMenu(
+  file,
+  onProgress,
+  online = globalThis.navigator?.onLine !== false,
+) {
+  if (!online) throw new Error(OCR_CONNECTION_MESSAGE);
   onProgress({ progress: 0, status: "Preparing your photo" });
   const image = await preprocessImage(file);
   const { createWorker } = await import("tesseract.js");

@@ -8,6 +8,174 @@ import {
   SAMPLES,
   matchDrink,
 } from "./engine.js";
+import { MAX_MENU_TEXT } from "./menu-input.js";
+test("emoji, punctuation, and short OCR fragments never become drinks", () => {
+  for (const input of [
+    "🍸🌀✨🦖",
+    "!?!?! 💥🛸🤷",
+    "\\\n= nh A",
+    "xxxxxxxxxxxxxxxxxxxx",
+  ]) {
+    assert.deepEqual(parseMenu(input), []);
+    assert.deepEqual(parseMenu("MOCKTAILS\n" + input), []);
+  }
+  const drinks = parseMenu(
+    "Margarita $14\nTequila, lime, triple sec\n\\\n= nh A",
+  );
+  assert.deepEqual(
+    drinks.map((d) => d.name),
+    ["Margarita"],
+  );
+});
+test("established short drink names are not OCR noise or bare prices", () => {
+  for (const name of ["G&T", "B&B", "7 & 7", "B-52"]) {
+    assert.equal(parseMenu(name)[0]?.name, name);
+    assert.equal(parseMenu(name + " $12")[0]?.name, name);
+  }
+});
+test("leading abbreviations remain entries and carry their classic spirit warnings", () => {
+  assert.deepEqual(
+    parseMenu("G&T\nNorth Star — cucumber, lemon").map((d) => d.name),
+    ["G&T", "North Star"],
+  );
+  for (const [name, avoid] of [
+    ["G&T", "Gin"],
+    ["G + T", "Gin"],
+    ["B&B", "Brandy"],
+    ["7 & 7", "Whiskey"],
+    ["B-52", "Liqueur"],
+  ]) {
+    assert.equal(
+      matchDrink({ name }, { ...defaultProfile, avoid: [avoid] }).avoided,
+      true,
+    );
+  }
+});
+test("a fully listed B&B variation replaces brandy without losing the classic fallback", () => {
+  const drink = { name: "B&B", description: "Bourbon, Bénédictine" };
+  assert.deepEqual(analyzeDrink(drink).spirits, ["Whiskey", "Liqueur"]);
+  assert.equal(
+    matchDrink(drink, { ...defaultProfile, avoid: ["Brandy"] }).avoided,
+    false,
+  );
+  assert.deepEqual(analyzeDrink({ name: "B&B" }).spirits, [
+    "Brandy",
+    "Liqueur",
+  ]);
+});
+test("partial classic lists retain secondary categories without restoring replaced primary bases", () => {
+  for (const [drink, avoided] of [
+    [{ name: "Aperol Spritz", description: "Aperol, soda" }, "Wine"],
+    [{ name: "B&B", description: "cognac" }, "Liqueur"],
+  ]) {
+    assert.equal(
+      matchDrink(drink, { ...defaultProfile, avoid: [avoided] }).avoided,
+      true,
+    );
+  }
+  assert.deepEqual(
+    analyzeDrink({
+      name: "Aperol Spritz",
+      description: "Tequila, Aperol, soda",
+    }).spirits,
+    ["Tequila", "Aperitif"],
+  );
+});
+test("alcohol-free replacements suppress inferred categories but never explicit alcoholic additions", () => {
+  for (const [drink, spirit] of [
+    [
+      {
+        name: "Aperol Spritz",
+        description: "Aperol, non-alcoholic prosecco, soda",
+      },
+      "Wine",
+    ],
+    [
+      { name: "B&B", description: "cognac, alcohol-free herbal liqueur" },
+      "Liqueur",
+    ],
+    [
+      { name: "Vieux Carré", description: "rye, non-alcoholic brandy" },
+      "Brandy",
+    ],
+  ]) {
+    assert.ok(!analyzeDrink(drink).spirits.includes(spirit));
+  }
+  assert.ok(
+    analyzeDrink({
+      name: "Aperol Spritz",
+      description: "Aperol, non-alcoholic prosecco, white wine",
+    }).spirits.includes("Wine"),
+  );
+});
+test("non-menu prose needs drink evidence before it can become a recommendation", () => {
+  assert.deepEqual(
+    parseMenu("HELLO WORLD\nWelcome to the park\nOpen every day"),
+    [],
+  );
+  assert.equal(parseMenu("North Star $15")[0].name, "North Star");
+  assert.equal(parseMenu("COCKTAILS\nNorth Star")[0].name, "North Star");
+});
+test("every recognized drink-section heading is usable evidence for unpriced house drinks", () => {
+  for (const heading of [
+    "SPRITZES",
+    "HIGHBALLS",
+    "ZERO PROOF",
+    "ALCOHOL-FREE",
+    "MOCKTAILS",
+    "MENU",
+  ]) {
+    assert.equal(
+      parseMenu(heading + "\nSunset")[0]?.name,
+      /ZERO|ALCOHOL|MOCKTAIL/.test(heading) ? "Sunset (zero-proof)" : "Sunset",
+    );
+  }
+});
+test("zero-proof sections qualify names without hiding alcoholic ingredients", () => {
+  const drinks = parseMenu(
+    "ZERO PROOF\nGin & Tonic\nWhiskey Sour\nG&T — gin, lime\nCOCKTAILS\nG&T",
+  );
+  assert.deepEqual(
+    drinks.map((d) => analyzeDrink(d).spirits),
+    [["Alcohol-free"], ["Alcohol-free"], ["Gin"], ["Gin"]],
+  );
+  assert.equal(drinks[2].name, "G&T");
+});
+test("zero-proof provenance survives drink reconstruction and separates favorite identities", () => {
+  const drinks = parseMenu("MOCKTAILS\nNegroni\nCLASSIC COCKTAILS\nNegroni");
+  assert.equal(drinks.length, 2);
+  assert.notEqual(drinks[0].name, drinks[1].name);
+  const reconstructed = ({ name, description, price }) => ({
+    name,
+    description,
+    price,
+  });
+  assert.deepEqual(analyzeDrink(reconstructed(drinks[0])).spirits, [
+    "Alcohol-free",
+  ]);
+  assert.ok(analyzeDrink(reconstructed(drinks[1])).spirits.includes("Gin"));
+});
+test("an incidental virgin substring cannot prevent a mocktail section qualifier", () => {
+  const drink = parseMenu("MOCKTAILS\nVirginia Old Fashioned")[0];
+  assert.equal(drink.name, "Virginia Old Fashioned (zero-proof)");
+  assert.deepEqual(analyzeDrink(drink).spirits, ["Alcohol-free"]);
+});
+test("menu text and individual drink fields have bounded lengths", () => {
+  assert.throws(
+    () => parseMenu("Margarita $14\nTequila, lime\n" + "x".repeat(50_000)),
+    /too long/,
+  );
+  assert.throws(
+    () => parseMenu("Margarita\n" + "fresh lime, ".repeat(120)),
+    /description is too long/,
+  );
+  assert.throws(
+    () => parseMenu("Blue ".repeat(30) + "$14"),
+    /name is too long/,
+  );
+  assert.throws(() => parseMenu("a".repeat(MAX_MENU_TEXT + 1)), /20,000/);
+  assert.equal(parseMenu("B-52 $10")[0].name, "B-52");
+});
 test("all three realistic menus parse with prices and ingredients", () => {
   for (const sample of SAMPLES) {
     const drinks = parseMenu(sample.text);
@@ -93,6 +261,17 @@ test("a non-alcoholic mixer cannot hide an alcoholic base", () => {
       description: "Zero-proof gin, tonic",
     }).spirits,
     ["Alcohol-free"],
+  );
+});
+test("an alcohol-free mixer in a title cannot suppress the preceding base", () => {
+  const drink = {
+    name: "Mezcal Margarita with non-alcoholic orange bitters",
+    description: "Cointreau, lime",
+  };
+  assert.ok(analyzeDrink(drink).spirits.includes("Mezcal"));
+  assert.equal(
+    matchDrink(drink, { ...defaultProfile, avoid: ["Mezcal"] }).avoided,
+    true,
   );
 });
 test("substitute qualifiers do not hide alcoholic additions in the same phrase", () => {

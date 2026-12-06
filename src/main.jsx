@@ -36,6 +36,13 @@ import {
 } from "./engine";
 import { readStored, writeStored } from "./storage";
 import { recognizeMenu } from "./ocr";
+import { ocrErrorMessage } from "./ocr";
+import {
+  MAX_MENU_TEXT,
+  MENU_LENGTH_MESSAGE,
+  meaningfulDrinkName,
+} from "./menu-input";
+import { navigationState } from "./navigation";
 import "./style.css";
 
 function GlassArt({ small = false }) {
@@ -64,7 +71,11 @@ function GlassArt({ small = false }) {
 }
 function App() {
   const [age, setAge] = useState(() => readStored("age", null));
-  const [tab, setTab] = useState("scan");
+  const [view, setView] = useState(() =>
+    navigationState(age === "accepted" ? window.history.state : null),
+  );
+  const viewRef = useRef(view);
+  const { tab } = view;
   const [profile, setProfile] = useState(() => {
     const p = readStored("profile", null);
     return p &&
@@ -82,15 +93,19 @@ function App() {
     const v = readStored("history", []);
     return Array.isArray(v) ? v : [];
   });
-  const [menu, setMenu] = useState(null),
-    [mode, setMode] = useState("photo"),
+  const menu = history.find((item) => item.id === view.menuId) || null;
+  const edit = view.edit
+    ? view.edit.id
+      ? menu?.drinks.find((drink) => drink.id === view.edit.id)
+      : { name: "", description: "", price: "" }
+    : null;
+  const [mode, setMode] = useState("photo"),
     [text, setText] = useState(""),
     [menuName, setMenuName] = useState(""),
     [busy, setBusy] = useState(false),
     [progress, setProgress] = useState({ progress: 0, status: "" }),
     [error, setError] = useState(""),
     [toast, setToast] = useState(""),
-    [edit, setEdit] = useState(null),
     [install, setInstall] = useState(null);
   const cameraRef = useRef(),
     uploadRef = useRef(),
@@ -102,6 +117,31 @@ function App() {
         "Phone storage is unavailable or full. Changes will last for this visit only.",
       );
     return ok;
+  };
+  useEffect(() => {
+    window.history.replaceState({ nightcap: viewRef.current }, "");
+    const pop = (event) => {
+      const next = navigationState(event.state);
+      viewRef.current = next;
+      setView(next);
+      setError("");
+    };
+    window.addEventListener("popstate", pop);
+    return () => window.removeEventListener("popstate", pop);
+  }, []);
+  const navigate = (changes) => {
+    const next = { ...viewRef.current, ...changes };
+    if (JSON.stringify(next) === JSON.stringify(viewRef.current)) return;
+    window.history.pushState({ nightcap: next }, "");
+    viewRef.current = next;
+    setView(next);
+    setError("");
+    window.scrollTo({ top: 0, behavior: "instant" });
+  };
+  const openEditor = (drink) =>
+    navigate({ edit: drink.id ? { id: drink.id } : { create: true } });
+  const closeEditor = () => {
+    if (viewRef.current.edit) window.history.back();
   };
   useEffect(() => {
     if (toast) {
@@ -124,11 +164,12 @@ function App() {
     return () => window.removeEventListener("beforeinstallprompt", handler);
   }, []);
   useEffect(() => {
-    if (edit) dialogRef.current?.showModal();
-    else dialogRef.current?.close();
+    if (edit) {
+      if (!dialogRef.current?.open) dialogRef.current?.showModal();
+    } else dialogRef.current?.close();
   }, [edit]);
   const changeTab = (value) => {
-    setTab(value);
+    navigate({ tab: value, edit: null });
     setError("");
     window.scrollTo({ top: 0, behavior: "instant" });
   };
@@ -149,7 +190,13 @@ function App() {
     save("history", next);
   };
   const openMenu = (raw, name) => {
-    const drinks = parseMenu(raw);
+    let drinks;
+    try {
+      drinks = parseMenu(raw);
+    } catch (error) {
+      setError(error.message);
+      return;
+    }
     if (!drinks.length) {
       setError("No drinks found yet. Try one drink per line, with its price.");
       return;
@@ -160,9 +207,8 @@ function App() {
       drinks,
       date: new Date().toISOString(),
     };
-    setMenu(next);
     remember(next);
-    setTab("scan");
+    navigate({ tab: "scan", menuId: next.id, edit: null });
     setError("");
     window.scrollTo({ top: 0, behavior: "instant" });
   };
@@ -182,17 +228,19 @@ function App() {
     setError("");
     try {
       const raw = await recognizeMenu(file, (p) => setProgress(p));
-      setText(raw);
+      setText(raw.slice(0, MAX_MENU_TEXT));
       setMode("text");
-      if (!raw.trim())
+      if (raw.length > MAX_MENU_TEXT)
+        setError(
+          "Photo text was shortened to 20,000 characters. Review it or scan a smaller section before matching.",
+        );
+      else if (!raw.trim())
         setError(
           "No readable text found. Try a brighter, straight-on photo, or paste the menu.",
         );
       else setToast("Photo read. Review the text, then find your matches.");
-    } catch {
-      setError(
-        "We couldn’t read this photo. Try a clear JPG or PNG, or paste the menu text below.",
-      );
+    } catch (error) {
+      setError(ocrErrorMessage(error, navigator.onLine));
       setMode("text");
     } finally {
       setBusy(false);
@@ -229,22 +277,23 @@ function App() {
       description: form.get("description").trim(),
       price: form.get("price").trim(),
     };
-    if (!drink.name) return;
+    if (!meaningfulDrinkName(drink.name)) {
+      setToast("Enter a readable drink name, not symbols or OCR fragments.");
+      return;
+    }
     const next = {
       ...menu,
       drinks: edit.id
         ? menu.drinks.map((d) => (d.id === edit.id ? drink : d))
         : [...menu.drinks, drink],
     };
-    setMenu(next);
     remember(next);
-    setEdit(null);
+    closeEditor();
   };
   const removeDrink = (id) => {
     const next = { ...menu, drinks: menu.drinks.filter((d) => d.id !== id) };
-    setMenu(next);
     remember(next);
-    setEdit(null);
+    closeEditor();
   };
   const ranked = menu ? rankDrinks(menu.drinks, profile) : [];
   const profileSummary = `${Number(profile.sweetness) < 35 ? "Dry" : Number(profile.sweetness) > 65 ? "Sweet" : "Balanced"} · ${profile.strength.toLowerCase()} strength`;
@@ -338,7 +387,7 @@ function App() {
             <button
               className="icon-button"
               aria-label={`Edit ${drink.name}`}
-              onClick={() => setEdit(drink)}
+              onClick={() => openEditor(drink)}
             >
               <Pencil size={16} />
             </button>
@@ -401,8 +450,7 @@ function App() {
             className="brand"
             onClick={(e) => {
               e.preventDefault();
-              setMenu(null);
-              changeTab("scan");
+              navigate({ tab: "scan", menuId: null, edit: null });
             }}
           >
             <span className="brand-icon">
@@ -526,6 +574,7 @@ function App() {
                       id="menu-name"
                       placeholder="e.g. Friday at The Amber Room"
                       value={menuName}
+                      maxLength={80}
                       onChange={(e) => setMenuName(e.target.value)}
                     />
                     <label htmlFor="menu-text">Menu text</label>
@@ -535,7 +584,14 @@ function App() {
                         "Old Fashioned $16\nBourbon, sugar, bitters\nMargarita $15\nTequila, lime, agave"
                       }
                       value={text}
-                      onChange={(e) => setText(e.target.value)}
+                      onChange={(e) => {
+                        if (e.target.value.length > MAX_MENU_TEXT) {
+                          setError(MENU_LENGTH_MESSAGE);
+                          return;
+                        }
+                        setText(e.target.value);
+                        setError("");
+                      }}
                       required
                       rows={7}
                     />
@@ -658,7 +714,7 @@ function App() {
                   <button
                     className="secondary"
                     onClick={() =>
-                      setEdit({ name: "", description: "", price: "" })
+                      openEditor({ name: "", description: "", price: "" })
                     }
                   >
                     <Plus size={17} /> Add a drink
@@ -666,7 +722,7 @@ function App() {
                   <button
                     className="text-button"
                     onClick={() => {
-                      setMenu(null);
+                      navigate({ tab: "scan", menuId: null, edit: null });
                       setText("");
                       setMenuName("");
                     }}
@@ -697,7 +753,7 @@ function App() {
                     <button
                       className="secondary"
                       onClick={() =>
-                        setEdit({ name: "", description: "", price: "" })
+                        openEditor({ name: "", description: "", price: "" })
                       }
                     >
                       <Plus size={16} /> Add your first drink
@@ -961,8 +1017,7 @@ function App() {
                       <button
                         className="history-open"
                         onClick={() => {
-                          setMenu(h);
-                          changeTab("scan");
+                          navigate({ tab: "scan", menuId: h.id, edit: null });
                         }}
                       >
                         <strong>{h.name}</strong>
@@ -1050,10 +1105,13 @@ function App() {
       )}
       <dialog
         ref={dialogRef}
-        onCancel={() => setEdit(null)}
+        onCancel={(event) => {
+          event.preventDefault();
+          closeEditor();
+        }}
         aria-labelledby="edit-title"
         onClick={(e) => {
-          if (e.target === e.currentTarget) setEdit(null);
+          if (e.target === e.currentTarget) closeEditor();
         }}
       >
         {edit && (
@@ -1066,7 +1124,7 @@ function App() {
                 type="button"
                 className="icon-button"
                 aria-label="Close editor"
-                onClick={() => setEdit(null)}
+                onClick={closeEditor}
               >
                 <X size={21} />
               </button>
