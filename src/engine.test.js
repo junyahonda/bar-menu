@@ -230,6 +230,25 @@ test("house drink names containing spirits are not ingredient lines", () => {
   );
   assert.equal(drinks[0].price, "16");
 });
+test("priced drinks with qualifiers and spirit-based names remain separate", () => {
+  const drinks = parseMenu(
+    "COCKTAILS\nHouse Fizz\nMartini, extra dry $16\nCampari and Orange $12\nDark Rum — aged in oak, served neat $14",
+  );
+  assert.deepEqual(
+    drinks.map((d) => d.name),
+    ["House Fizz", "Martini, extra dry", "Campari and Orange", "Dark Rum"],
+  );
+  assert.equal(drinks[3].description, "aged in oak, served neat");
+});
+test("standalone modified ingredient phrases attach to the current drink", () => {
+  const drinks = parseMenu(
+    "Margarita\nTequila\nfresh lime juice\nagave syrup\n15",
+  );
+  assert.equal(drinks.length, 1);
+  assert.equal(drinks[0].name, "Margarita");
+  assert.equal(drinks[0].price, "15");
+  assert.match(drinks[0].description, /fresh lime juice/);
+});
 test("ingredient separators and cocktail words inside ingredients do not create drinks", () => {
   const drinks = parseMenu(
     "Negroni $16\nGin – Campari – vermouth\nOld Fashioned $17\nBourbon, sugar, old fashioned bitters",

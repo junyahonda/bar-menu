@@ -658,21 +658,26 @@ export function parseMenu(text) {
     return (
       ingredientWords.has(word) ||
       ingredientWords.has(
-        word.replace(
-          /^(?:(?:white|dark|aged|fresh|dry|sweet|blended|peated|london|simple)\s+)+/,
-          "",
-        ),
+        word
+          .replace(
+            /^(?:(?:white|dark|aged|fresh|dry|sweet|blended|peated|london|simple)\s+)+/,
+            "",
+          )
+          .replace(/\s+(?:juice|syrup|liqueur)$/, ""),
       )
     );
   };
   const hasInlineName = (line) =>
-    separator.test(line) && !isIngredient(line.split(separator)[0]);
+    separator.test(line) && !line.split(separator).every(isIngredient);
   const descriptionLine = (line) => {
-    if (/[,;]/.test(line)) return true;
+    if (/[,;]/.test(line)) {
+      const first = normalize(line.split(/[,;]/)[0]);
+      return !RECIPES.some((recipe) =>
+        recipe.names.some((name) => normalize(name) === first),
+      );
+    }
     if (separator.test(line)) return line.split(separator).every(isIngredient);
     if (knownName(line)) return false;
-    if (/\s(?:and|[+&])\s/i.test(line))
-      return line.split(/\s+(?:and|[+&])\s+/i).every(isIngredient);
     return isIngredient(line);
   };
   const flush = () => {
