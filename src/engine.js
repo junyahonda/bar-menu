@@ -764,6 +764,18 @@ export function parseMenu(text) {
   };
   const flush = () => {
     if (current?.name && meaningfulDrinkName(current.name)) {
+      if (
+        alcoholFreeSection &&
+        !/zero.proof|alcohol.free|non.alcoholic|mocktail|virgin/i.test(
+          current.name,
+        )
+      ) {
+        const qualified = { ...current, name: current.name + " (zero-proof)" };
+        // Do not manufacture an alcohol-free claim when listed ingredients
+        // contradict the section. The normal spirit warning takes precedence.
+        if (analyzeDrink(qualified).spirits.includes("Alcohol-free"))
+          current = qualified;
+      }
       if (current.name.length > MAX_DRINK_NAME)
         throw new RangeError(
           "A drink name is too long. Use 120 characters or fewer per name.",
@@ -782,12 +794,7 @@ export function parseMenu(text) {
     if (!meaningfulDrinkName(name.trim())) return;
     current = {
       id: crypto.randomUUID(),
-      name:
-        name.trim() +
-        (alcoholFreeSection &&
-        !/zero.proof|alcohol.free|non.alcoholic|mocktail|virgin/i.test(name)
-          ? " (zero-proof)"
-          : ""),
+      name: name.trim(),
       description,
       price,
     };

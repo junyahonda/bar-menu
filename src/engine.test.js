@@ -112,6 +112,7 @@ test("zero-proof sections qualify names without hiding alcoholic ingredients", (
     drinks.map((d) => analyzeDrink(d).spirits),
     [["Alcohol-free"], ["Alcohol-free"], ["Gin"], ["Gin"]],
   );
+  assert.equal(drinks[2].name, "G&T");
 });
 test("zero-proof provenance survives drink reconstruction and separates favorite identities", () => {
   const drinks = parseMenu("MOCKTAILS\nNegroni\nCLASSIC COCKTAILS\nNegroni");
