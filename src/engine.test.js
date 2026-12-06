@@ -285,6 +285,17 @@ test("priced juices remain drinks while nested ingredient lists attach", () => {
   assert.equal(drinks[3].description, "Gin — elderflower cordial, lime");
   assert.equal(drinks[4].description, "Gin and lime");
 });
+test("an explicit recipe name separator wins over a same-named ingredient brand", () => {
+  const drinks = parseMenu(
+    "COCKTAILS\nHouse Fizz\nMartini — gin, dry vermouth $16",
+  );
+  assert.deepEqual(
+    drinks.map((d) => d.name),
+    ["House Fizz", "Martini"],
+  );
+  assert.equal(drinks[1].price, "$16");
+  assert.equal(drinks[1].description, "gin, dry vermouth");
+});
 test("ingredient separators and cocktail words inside ingredients do not create drinks", () => {
   const drinks = parseMenu(
     "Negroni $16\nGin – Campari – vermouth\nOld Fashioned $17\nBourbon, sugar, old fashioned bitters",

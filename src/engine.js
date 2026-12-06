@@ -688,7 +688,14 @@ export function parseMenu(text) {
       .split(separator)
       .flatMap((part) => part.split(/[,;]|\s+(?:and|[+&])\s+/i))
       .every(isIngredient);
-  const hasInlineName = (line) => separator.test(line) && !ingredientList(line);
+  const hasInlineName = (line) =>
+    separator.test(line) &&
+    (RECIPES.some((recipe) =>
+      recipe.names.some(
+        (name) => normalize(name) === normalize(line.split(separator)[0]),
+      ),
+    ) ||
+      !ingredientList(line));
   const descriptionLine = (line, priced = false) => {
     if (/[,;]/.test(line)) {
       if (ingredientList(line)) return true;
