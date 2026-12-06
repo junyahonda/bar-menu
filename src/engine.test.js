@@ -1,0 +1,90 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import {
+  parseMenu,
+  analyzeDrink,
+  rankDrinks,
+  defaultProfile,
+  SAMPLES,
+  matchDrink,
+} from "./engine.js";
+test("all three realistic menus parse with prices and ingredients", () => {
+  for (const sample of SAMPLES) {
+    const drinks = parseMenu(sample.text);
+    assert.ok(drinks.length >= 6);
+    assert.ok(
+      drinks.every((d) => d.name && d.description && d.price.startsWith("$")),
+    );
+  }
+  assert.equal(parseMenu(SAMPLES[0].text)[0].name, "Old Fashioned");
+});
+test("OCR-style name, ingredient and price lines are joined", () => {
+  const drinks = parseMenu(
+    "COCKTAILS\nOld Fashioned\nBourbon, bitters, sugar 16\nMargarita 15\nTequila, lime, agave",
+  );
+  assert.equal(drinks.length, 2);
+  assert.equal(drinks[0].name, "Old Fashioned");
+  assert.match(drinks[0].description, /Bourbon/);
+  assert.equal(drinks[1].price, "15");
+});
+test("same-line descriptions, currency decimals and price-free names remain editable", () => {
+  const drinks = parseMenu(
+    "Garden Gimlet — Gin, lime, basil €15.50\nMargarita | Tequila, lime £14.00",
+  );
+  assert.equal(drinks.length, 2);
+  assert.equal(drinks[0].description, "Gin, lime, basil");
+  assert.equal(drinks[1].price, "£14.00");
+  assert.equal(parseMenu("Mystery cocktail")[0].name, "Mystery cocktail");
+  assert.deepEqual(parseMenu(""), []);
+});
+test("preferred flavors and strength improve rank; avoided spirits are always last", () => {
+  const drinks = parseMenu(SAMPLES[0].text);
+  const profile = {
+    ...defaultProfile,
+    sweetness: 10,
+    preferred: ["Gin"],
+    avoid: ["Whiskey"],
+    strength: "Strong",
+    flavors: ["Herbal", "Bitter"],
+  };
+  const ranked = rankDrinks(drinks, profile);
+  assert.equal(ranked[0].name, "Negroni");
+  assert.equal(ranked.at(-1).name, "Old Fashioned");
+  assert.ok(ranked.at(-1).score <= 18);
+  assert.match(ranked.at(-1).reason, /avoid/);
+});
+test("recipe knowledge distinguishes sweet, dry and strong classic cocktails", () => {
+  assert.equal(analyzeDrink({ name: "Dry Martini" }).sweetness, 5);
+  assert.equal(analyzeDrink({ name: "Espresso Martini" }).sweetness, 65);
+  assert.equal(analyzeDrink({ name: "Piña Colada" }).spirits[0], "Rum");
+  assert.equal(analyzeDrink({ name: "Old Fashioned" }).strength, "Strong");
+});
+test("ginger is not gin and ginger beer is not beer", () => {
+  const traits = analyzeDrink({
+    name: "Moscow Mule",
+    description: "Vodka, ginger beer, lime",
+  });
+  assert.ok(!traits.spirits.includes("Gin"));
+  assert.ok(!traits.spirits.includes("Beer"));
+  assert.ok(traits.spirits.includes("Vodka"));
+});
+test("zero-proof recipes override their alcoholic classic names", () => {
+  const drink = analyzeDrink({
+    name: "Virgin Mojito",
+    description: "Mint, lime, soda",
+  });
+  assert.deepEqual(drink.spirits, ["Alcohol-free"]);
+  assert.equal(drink.strength, "None");
+});
+test("unknown ingredients are transparent and every score stays bounded", () => {
+  const unknown = matchDrink(
+    { name: "House Special", description: "Ask your bartender" },
+    defaultProfile,
+  );
+  assert.match(unknown.reason, /Not enough ingredient detail/);
+  for (const sample of SAMPLES)
+    for (const drink of parseMenu(sample.text)) {
+      const match = matchDrink(drink, defaultProfile);
+      assert.ok(match.score >= 1 && match.score <= 99);
+    }
+});
