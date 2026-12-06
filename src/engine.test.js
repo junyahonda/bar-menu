@@ -95,6 +95,24 @@ test("a non-alcoholic mixer cannot hide an alcoholic base", () => {
     ["Alcohol-free"],
   );
 });
+test("explicit spirit alternatives remain alcohol-free without hiding real spirit additions", () => {
+  const drink = {
+    name: "Zero-proof Paloma",
+    description: "Ritual Tequila Alternative, grapefruit, lime, soda",
+  };
+  assert.deepEqual(analyzeDrink(drink).spirits, ["Alcohol-free"]);
+  assert.equal(analyzeDrink(drink).strength, "None");
+  assert.equal(
+    matchDrink(drink, { ...defaultProfile, avoid: ["Tequila"] }).avoided,
+    false,
+  );
+  assert.ok(
+    analyzeDrink({
+      ...drink,
+      description: drink.description + ", vodka",
+    }).spirits.includes("Vodka"),
+  );
+});
 test("unknown ingredients are transparent and every score stays bounded", () => {
   const unknown = matchDrink(
     { name: "House Special", description: "Ask your bartender" },

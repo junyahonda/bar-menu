@@ -493,7 +493,10 @@ export function analyzeDrink(drink) {
     .find(({ name }) => contains(drink.name, name))?.item;
   const text = `${drink.name} ${drink.description || ""}`;
   const declaresAlcoholFree = (value) =>
-    aliases["Alcohol-free"].some((word) => contains(value, word));
+    aliases["Alcohol-free"].some((word) => contains(value, word)) ||
+    /\b(?:spirit|tequila|gin|whisk(?:ey|y)|rum|vodka|mezcal|bourbon|brandy)\s+(?:alternative|substitute)\b/i.test(
+      value,
+    );
   // A zero-proof mixer does not make the whole cocktail alcohol-free.
   const alcoholicText = [
     drink.name,
