@@ -507,9 +507,19 @@ export function analyzeDrink(drink) {
       ),
   );
   const alcoholFree = declaresAlcoholFree(text) && !explicitSpirits.length;
+  const hasListedBase = explicitSpirits.some((spirit) =>
+    ["Gin", "Tequila", "Mezcal", "Rum", "Vodka", "Whiskey", "Brandy"].includes(
+      spirit,
+    ),
+  );
   const spirits = alcoholFree
     ? ["Alcohol-free"]
-    : [...new Set([...(named ? [named.spirit] : []), ...explicitSpirits])];
+    : [
+        ...new Set([
+          ...(named && !hasListedBase ? [named.spirit] : []),
+          ...explicitSpirits,
+        ]),
+      ];
   const tags = [
     ...new Set([
       ...(named?.flavors || []),

@@ -107,3 +107,18 @@ test("unknown ingredients are transparent and every score stays bounded", () => 
       assert.ok(match.score >= 1 && match.score <= 99);
     }
 });
+test("the menu’s listed base replaces a classic recipe default", () => {
+  const drink = {
+    name: "Smoky Paloma",
+    description: "Mezcal, grapefruit, lime, soda",
+  };
+  assert.deepEqual(analyzeDrink(drink).spirits, ["Mezcal"]);
+  assert.equal(
+    matchDrink(drink, { ...defaultProfile, avoid: ["Tequila"] }).avoided,
+    false,
+  );
+  assert.equal(
+    matchDrink(drink, { ...defaultProfile, avoid: ["Mezcal"] }).avoided,
+    true,
+  );
+});
