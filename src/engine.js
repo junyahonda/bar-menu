@@ -649,8 +649,11 @@ export function parseMenu(text) {
     .filter(Boolean);
   const drinks = [];
   let current = null;
-  const heading =
-    /^(cocktails?|classics?|signatures?|drinks?|menu|nightcap|highballs?|spritz(?:es)?|zero proof|alcohol.free|the .+ (?:bar|room|club)|prices? .*)$/i;
+  const sectionHeading =
+    /^(?:cocktails?|mocktails?|classics?|signatures?|drinks?|menu|highballs?|spritz(?:es)?|zero proof|alcohol.free)$/i;
+  const heading = (line) =>
+    sectionHeading.test(line) ||
+    /^(?:nightcap|the .+ (?:bar|room|club)|prices? .*)$/i.test(line);
   const separator = /\s*[|–—]\s*|\s+-\s+/;
   const knownName = (line) =>
     RECIPES.some((recipe) => recipe.names.some((name) => contains(line, name)));
@@ -740,7 +743,7 @@ export function parseMenu(text) {
     };
   };
   for (const [index, line] of lines.entries()) {
-    if (heading.test(line)) {
+    if (heading(line)) {
       flush();
       continue;
     }
@@ -751,9 +754,7 @@ export function parseMenu(text) {
       !descriptionLine(line) &&
       !/[$€£\d]|[|–—]/.test(line) &&
       lines[1] &&
-      (knownName(lines[1]) ||
-        separator.test(lines[1]) ||
-        heading.test(lines[1]))
+      (knownName(lines[1]) || separator.test(lines[1]) || heading(lines[1]))
     )
       continue;
     let price = line.match(
@@ -807,9 +808,7 @@ export function parseMenu(text) {
   // Alphabetic prose is not necessarily a menu: require at least one menu
   // signal, while keeping unknown house names inside a real menu editable.
   const menuEvidence =
-    lines.some((line) =>
-      /^(?:cocktails?|mocktails?|drinks?|signatures?|classics?)$/i.test(line),
-    ) ||
+    lines.some((line) => sectionHeading.test(line)) ||
     drinks.some(
       (drink) =>
         drink.price ||

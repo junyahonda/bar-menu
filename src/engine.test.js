@@ -40,6 +40,18 @@ test("non-menu prose needs drink evidence before it can become a recommendation"
   assert.equal(parseMenu("North Star $15")[0].name, "North Star");
   assert.equal(parseMenu("COCKTAILS\nNorth Star")[0].name, "North Star");
 });
+test("every recognized drink-section heading is usable evidence for unpriced house drinks", () => {
+  for (const heading of [
+    "SPRITZES",
+    "HIGHBALLS",
+    "ZERO PROOF",
+    "ALCOHOL-FREE",
+    "MOCKTAILS",
+    "MENU",
+  ]) {
+    assert.equal(parseMenu(heading + "\nSunset")[0]?.name, "Sunset");
+  }
+});
 test("menu text and individual drink fields have bounded lengths", () => {
   assert.throws(
     () => parseMenu("Margarita $14\nTequila, lime\n" + "x".repeat(50_000)),
