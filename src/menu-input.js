@@ -12,8 +12,12 @@ export function checkMenuText(text) {
 }
 
 // Keep unknown house cocktails editable, but do not recommend OCR fragments.
+export function shortDrinkName(name) {
+  return /^(?:b-?52|g[&+]t|b[&+]b|7[&+]7)$/i.test(name.replace(/\s/g, ""));
+}
+
 export function meaningfulDrinkName(name) {
-  if (/^b[- ]?52$/i.test(name)) return true;
+  if (shortDrinkName(name)) return true;
   return (
     /\p{L}{3}/u.test(name) &&
     !/(.)\1{7}/u.test(name) &&

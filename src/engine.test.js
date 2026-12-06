@@ -26,6 +26,12 @@ test("emoji, punctuation, and short OCR fragments never become drinks", () => {
     ["Margarita"],
   );
 });
+test("established short drink names are not OCR noise or bare prices", () => {
+  for (const name of ["G&T", "B&B", "7 & 7", "B-52"]) {
+    assert.equal(parseMenu(name)[0]?.name, name);
+    assert.equal(parseMenu(name + " $12")[0]?.name, name);
+  }
+});
 test("menu text and individual drink fields have bounded lengths", () => {
   assert.throws(
     () => parseMenu("Margarita $14\nTequila, lime\n" + "x".repeat(50_000)),

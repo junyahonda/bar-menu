@@ -1,6 +1,7 @@
 import {
   checkMenuText,
   meaningfulDrinkName,
+  shortDrinkName,
   MAX_DRINK_NAME,
   MAX_DRINK_DESCRIPTION,
 } from "./menu-input.js";
@@ -762,9 +763,10 @@ export function parseMenu(text) {
     if (
       price &&
       !/[$€£.,]/.test(price[0]) &&
-      RECIPES.some((r) =>
-        r.names.some((name) => normalize(name) === normalize(line)),
-      )
+      (shortDrinkName(line) ||
+        RECIPES.some((r) =>
+          r.names.some((name) => normalize(name) === normalize(line)),
+        ))
     )
       price = null;
     if (price) {
