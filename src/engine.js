@@ -574,12 +574,22 @@ export function analyzeDrink(drink) {
     ),
   );
   // Infer only missing components, never override a fully listed variation.
-  const inferBases = namedPrimaryBases.length
-    ? listedBases.length < namedPrimaryBases.length
-    : explicitSpirits.length === 0;
+  const inferredPrimary =
+    listedBases.length < namedPrimaryBases.length ? namedPrimaryBases : [];
+  const inferredSecondary = namedBases.filter(
+    (spirit) =>
+      !namedPrimaryBases.includes(spirit) &&
+      (namedPrimaryBases.length || !listedBases.length),
+  );
   const spirits = alcoholFree
     ? ["Alcohol-free"]
-    : [...new Set([...(inferBases ? namedBases : []), ...explicitSpirits])];
+    : [
+        ...new Set([
+          ...inferredPrimary,
+          ...explicitSpirits,
+          ...inferredSecondary,
+        ]),
+      ];
   const tags = [
     ...new Set([
       ...(named?.flavors || []),

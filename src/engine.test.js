@@ -62,6 +62,24 @@ test("a fully listed B&B variation replaces brandy without losing the classic fa
     "Liqueur",
   ]);
 });
+test("partial classic lists retain secondary categories without restoring replaced primary bases", () => {
+  for (const [drink, avoided] of [
+    [{ name: "Aperol Spritz", description: "Aperol, soda" }, "Wine"],
+    [{ name: "B&B", description: "cognac" }, "Liqueur"],
+  ]) {
+    assert.equal(
+      matchDrink(drink, { ...defaultProfile, avoid: [avoided] }).avoided,
+      true,
+    );
+  }
+  assert.deepEqual(
+    analyzeDrink({
+      name: "Aperol Spritz",
+      description: "Tequila, Aperol, soda",
+    }).spirits,
+    ["Tequila", "Aperitif"],
+  );
+});
 test("non-menu prose needs drink evidence before it can become a recommendation", () => {
   assert.deepEqual(
     parseMenu("HELLO WORLD\nWelcome to the park\nOpen every day"),
