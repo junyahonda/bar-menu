@@ -186,3 +186,21 @@ test("mixed priced and unpriced drinks are all retained", () => {
   assert.equal(drinks[1].price, "");
   assert.equal(drinks[1].description, "Gin, cucumber, mint");
 });
+test("house drink names containing spirits are not ingredient lines", () => {
+  const drinks = parseMenu(
+    "Bourbon Smash\nBourbon, mint, lemon\n16\nGin Blossom\nGin, elderflower\n15",
+  );
+  assert.deepEqual(
+    drinks.map((d) => d.name),
+    ["Bourbon Smash", "Gin Blossom"],
+  );
+  assert.equal(drinks[0].price, "16");
+});
+test("ingredient separators and cocktail words inside ingredients do not create drinks", () => {
+  const drinks = parseMenu(
+    "Negroni $16\nGin – Campari – vermouth\nOld Fashioned $17\nBourbon, sugar, old fashioned bitters",
+  );
+  assert.equal(drinks.length, 2);
+  assert.equal(drinks[0].description, "Gin – Campari – vermouth");
+  assert.equal(drinks[1].description, "Bourbon, sugar, old fashioned bitters");
+});

@@ -634,12 +634,50 @@ export function parseMenu(text) {
   const separator = /\s*[|–—]\s*|\s+-\s+/;
   const knownName = (line) =>
     RECIPES.some((recipe) => recipe.names.some((name) => contains(line, name)));
-  const descriptionLine = (line) =>
-    /[,;]|\s[+&]\s/.test(line) ||
-    (!knownName(line) &&
-      /\b(gin|rum|vodka|tequila|mezcal|bourbon|lime|lemon|soda|bitters|mint|vermouth|whiskey|whisky|syrup|sugar|prosecco|alcohol-free)\b/i.test(
-        line,
-      ));
+  const ingredientWords = new Set(
+    [
+      ...Object.values(aliases).flat(),
+      ...ingredients.flatMap(([words]) => words),
+      "sugar",
+      "syrup",
+      "agave",
+      "honey",
+      "orgeat",
+      "olive",
+      "olives",
+      "brine",
+      "water",
+      "juice",
+      "coconut cream",
+      "orange curaçao",
+      "demerara",
+      "demerara sugar",
+      "aromatic bitters",
+      "old fashioned bitters",
+    ].map(normalize),
+  );
+  const isIngredient = (value) => {
+    const word = normalize(value);
+    return (
+      ingredientWords.has(word) ||
+      ingredientWords.has(
+        word.replace(
+          /^(?:(?:white|dark|aged|fresh|dry|sweet|blended|peated|london|simple)\s+)+/,
+          "",
+        ),
+      )
+    );
+  };
+  const hasInlineName = (line) =>
+    separator.test(line) && !isIngredient(line.split(separator)[0]);
+  const descriptionLine = (line) => {
+    if (/[,;]/.test(line)) return true;
+    if (separator.test(line)) return line.split(separator).every(isIngredient);
+    if (knownName(line)) return false;
+    if (/\s(?:and|[+&])\s/i.test(line))
+      return line.split(/\s+(?:and|[+&])\s+/i).every(isIngredient);
+    return isIngredient(line);
+  };
   const flush = () => {
     if (current?.name) drinks.push(current);
     current = null;
@@ -689,13 +727,13 @@ export function parseMenu(text) {
         .trim();
       const amount = price[0].replace(/^[.·\s]+/, "").trim();
       // Explicit name/description separators take precedence over ingredient commas.
-      if (separator.test(before)) {
+      if (hasInlineName(before)) {
         const [name, ...rest] = before.split(separator);
         start(name, rest.join(", "), amount);
       } else if (
         current &&
         !current.price &&
-        (!before || (descriptionLine(before) && !knownName(before)))
+        (!before || descriptionLine(before))
       ) {
         current.description = [current.description, before]
           .filter(Boolean)
@@ -706,10 +744,10 @@ export function parseMenu(text) {
       } else {
         if (current) current.price = amount;
       }
-    } else if (separator.test(line)) {
+    } else if (hasInlineName(line)) {
       const [name, ...rest] = line.split(separator);
       start(name, rest.join(", "));
-    } else if (descriptionLine(line) && !knownName(line)) {
+    } else if (descriptionLine(line)) {
       if (current)
         current.description = [current.description, line]
           .filter(Boolean)
