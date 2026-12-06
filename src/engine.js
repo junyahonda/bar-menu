@@ -226,7 +226,7 @@ export const RECIPES = [
     "gin, lemon, sugar, soda",
   ),
   recipe(
-    "gin and tonic|gin & tonic",
+    "gin and tonic|gin & tonic|g&t|g+t",
     "Gin",
     35,
     "Medium",
@@ -360,6 +360,30 @@ export const RECIPES = [
     "Strong",
     "Creamy,Coffee",
     "vodka, coffee liqueur, cream",
+  ),
+  recipe(
+    "b&b|b+b|b and b",
+    "Brandy+Liqueur",
+    60,
+    "Strong",
+    "Herbal,Spiced",
+    "brandy, Bénédictine",
+  ),
+  recipe(
+    "7 & 7|7+7|seven and seven",
+    "Whiskey",
+    65,
+    "Light",
+    "Citrus,Refreshing",
+    "whiskey, lemon-lime soda",
+  ),
+  recipe(
+    "b-52|b52|b 52",
+    "Liqueur",
+    85,
+    "Strong",
+    "Coffee,Creamy",
+    "coffee liqueur, Irish cream, orange liqueur",
   ),
   recipe(
     "ranch water",
@@ -656,6 +680,7 @@ export function parseMenu(text) {
     /^(?:nightcap|the .+ (?:bar|room|club)|prices? .*)$/i.test(line);
   const separator = /\s*[|–—]\s*|\s+-\s+/;
   const knownName = (line) =>
+    shortDrinkName(line) ||
     RECIPES.some((recipe) => recipe.names.some((name) => contains(line, name)));
   const ingredientWords = new Set(
     [

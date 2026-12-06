@@ -32,6 +32,24 @@ test("established short drink names are not OCR noise or bare prices", () => {
     assert.equal(parseMenu(name + " $12")[0]?.name, name);
   }
 });
+test("leading abbreviations remain entries and carry their classic spirit warnings", () => {
+  assert.deepEqual(
+    parseMenu("G&T\nNorth Star — cucumber, lemon").map((d) => d.name),
+    ["G&T", "North Star"],
+  );
+  for (const [name, avoid] of [
+    ["G&T", "Gin"],
+    ["G + T", "Gin"],
+    ["B&B", "Brandy"],
+    ["7 & 7", "Whiskey"],
+    ["B-52", "Liqueur"],
+  ]) {
+    assert.equal(
+      matchDrink({ name }, { ...defaultProfile, avoid: [avoid] }).avoided,
+      true,
+    );
+  }
+});
 test("non-menu prose needs drink evidence before it can become a recommendation", () => {
   assert.deepEqual(
     parseMenu("HELLO WORLD\nWelcome to the park\nOpen every day"),
