@@ -95,6 +95,18 @@ test("a non-alcoholic mixer cannot hide an alcoholic base", () => {
     ["Alcohol-free"],
   );
 });
+test("substitute qualifiers do not hide alcoholic additions in the same phrase", () => {
+  const drink = {
+    name: "House Paloma",
+    description: "Tequila alternative and vodka, grapefruit",
+  };
+  assert.ok(analyzeDrink(drink).spirits.includes("Vodka"));
+  assert.notEqual(analyzeDrink(drink).strength, "None");
+  assert.equal(
+    matchDrink(drink, { ...defaultProfile, avoid: ["Vodka"] }).avoided,
+    true,
+  );
+});
 test("explicit spirit alternatives remain alcohol-free without hiding real spirit additions", () => {
   const drink = {
     name: "Zero-proof Paloma",
