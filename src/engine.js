@@ -544,7 +544,9 @@ export function analyzeDrink(drink) {
     );
   // A zero-proof mixer does not make the whole cocktail alcohol-free.
   const parts = [drink.name, drink.description || ""].flatMap((part, index) =>
-    index === 0 ? [part] : part.split(/[,;|]|\s+(?:and|with|[+&])\s+/i),
+    index === 0
+      ? part.split(/\s+with\s+/i)
+      : part.split(/[,;|]|\s+(?:and|with|[+&])\s+/i),
   );
   const alcoholFreeText = parts.filter(declaresAlcoholFree).join(" ");
   const substitutedSpirits = SPIRITS.filter((spirit) =>
