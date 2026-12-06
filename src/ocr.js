@@ -27,18 +27,53 @@ export async function recognizeMenu(file, onProgress) {
   onProgress({ progress: 0, status: "Preparing your photo" });
   const image = await preprocessImage(file);
   const { createWorker } = await import("tesseract.js");
+  return runRecognition(createWorker, image, onProgress);
+}
+
+export async function runRecognition(
+  createWorker,
+  image,
+  onProgress,
+  timeoutMs = 90_000,
+) {
   let worker;
+  let finished = false;
+  let timer;
+  let fail;
+  const failure = new Promise((_, reject) => {
+    fail = (error) =>
+      reject(error instanceof Error ? error : new Error(String(error)));
+    timer = setTimeout(
+      () => fail(new Error("Photo recognition timed out")),
+      timeoutMs,
+    );
+  });
   try {
-    worker = await createWorker("eng", 1, {
+    const initializing = createWorker("eng", 1, {
       workerPath: "/ocr/worker.min.js",
       corePath: "/ocr",
       langPath: "/ocr",
       logger: onProgress,
+      errorHandler: fail,
     });
-    await worker.setParameters({ preserve_interword_spaces: "1" });
-    const { data } = await worker.recognize(image);
+    // Tesseract 6 can report initialization failures only to errorHandler.
+    // A late initialization must not leave a worker running after timeout.
+    initializing.then(
+      (ready) => {
+        if (finished) ready.terminate();
+      },
+      () => {},
+    );
+    worker = await Promise.race([initializing, failure]);
+    await Promise.race([
+      worker.setParameters({ preserve_interword_spaces: "1" }),
+      failure,
+    ]);
+    const { data } = await Promise.race([worker.recognize(image), failure]);
     return data.text;
   } finally {
+    finished = true;
+    clearTimeout(timer);
     if (worker) await worker.terminate();
   }
 }
