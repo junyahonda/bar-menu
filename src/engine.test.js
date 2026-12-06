@@ -155,6 +155,11 @@ test("zero-proof provenance survives drink reconstruction and separates favorite
   ]);
   assert.ok(analyzeDrink(reconstructed(drinks[1])).spirits.includes("Gin"));
 });
+test("an incidental virgin substring cannot prevent a mocktail section qualifier", () => {
+  const drink = parseMenu("MOCKTAILS\nVirginia Old Fashioned")[0];
+  assert.equal(drink.name, "Virginia Old Fashioned (zero-proof)");
+  assert.deepEqual(analyzeDrink(drink).spirits, ["Alcohol-free"]);
+});
 test("menu text and individual drink fields have bounded lengths", () => {
   assert.throws(
     () => parseMenu("Margarita $14\nTequila, lime\n" + "x".repeat(50_000)),

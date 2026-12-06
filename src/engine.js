@@ -770,7 +770,7 @@ export function parseMenu(text) {
     if (current?.name && meaningfulDrinkName(current.name)) {
       if (
         alcoholFreeSection &&
-        !/zero.proof|alcohol.free|non.alcoholic|mocktail|virgin/i.test(
+        !/\b(?:zero.proof|alcohol.free|non.alcoholic|mocktail|virgin)\b/i.test(
           current.name,
         )
       ) {
