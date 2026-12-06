@@ -75,7 +75,7 @@ function App() {
     navigationState(age === "accepted" ? window.history.state : null),
   );
   const viewRef = useRef(view);
-  const { tab, edit } = view;
+  const { tab } = view;
   const [profile, setProfile] = useState(() => {
     const p = readStored("profile", null);
     return p &&
@@ -94,6 +94,11 @@ function App() {
     return Array.isArray(v) ? v : [];
   });
   const menu = history.find((item) => item.id === view.menuId) || null;
+  const edit = view.edit
+    ? view.edit.id
+      ? menu?.drinks.find((drink) => drink.id === view.edit.id)
+      : { name: "", description: "", price: "" }
+    : null;
   const [mode, setMode] = useState("photo"),
     [text, setText] = useState(""),
     [menuName, setMenuName] = useState(""),
@@ -133,7 +138,8 @@ function App() {
     setError("");
     window.scrollTo({ top: 0, behavior: "instant" });
   };
-  const openEditor = (drink) => navigate({ edit: drink });
+  const openEditor = (drink) =>
+    navigate({ edit: drink.id ? { id: drink.id } : { create: true } });
   const closeEditor = () => {
     if (viewRef.current.edit) window.history.back();
   };

@@ -7,6 +7,11 @@ export function navigationState(state) {
   return {
     tab: value.tab,
     menuId: typeof value.menuId === "string" ? value.menuId : null,
-    edit: value.edit && typeof value.edit.name === "string" ? value.edit : null,
+    edit:
+      typeof value.edit?.id === "string"
+        ? { id: value.edit.id }
+        : value.edit?.create === true
+          ? { create: true }
+          : null,
   };
 }
