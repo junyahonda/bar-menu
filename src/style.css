@@ -1806,6 +1806,9 @@ dialog::backdrop {
 }
 /* Keep touch controls readable and comfortably tappable on a phone. */
 @media (max-width: 600px) {
+  .drink-tags > span {
+    font-size: 11px;
+  }
   .input-tabs button {
     min-height: 44px;
     font-size: 12px;

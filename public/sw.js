@@ -7,9 +7,14 @@ self.addEventListener("install", (event) => {
       .open(CACHE)
       .then((cache) =>
         cache.addAll(
-          ["/", "/icon-192.png", "/manifest.webmanifest", ...APP_ASSETS].map(
-            (url) => new Request(url, { cache: "reload" }),
-          ),
+          [
+            "/",
+            "/icon.svg",
+            "/icon-192.png",
+            "/icon-512.png",
+            "/manifest.webmanifest",
+            ...APP_ASSETS,
+          ].map((url) => new Request(url, { cache: "reload" })),
         ),
       ),
   );
