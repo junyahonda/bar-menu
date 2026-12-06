@@ -164,6 +164,17 @@ test("split-base classics preserve every expected base and recognize common bran
     true,
   );
 });
+test("a multi-product distiller is not itself a whiskey ingredient", () => {
+  const drink = {
+    name: "Coffey Gimlet",
+    description: "Nikka Coffey Gin, lime",
+  };
+  assert.deepEqual(analyzeDrink(drink).spirits, ["Gin"]);
+  assert.equal(
+    matchDrink(drink, { ...defaultProfile, avoid: ["Whiskey"] }).avoided,
+    false,
+  );
+});
 test("adjacent multiline cocktail names do not become ingredients", () => {
   const drinks = parseMenu(
     "Margarita $15\nTequila, lime\nWhiskey Sour\nBourbon, lemon, sugar\n16",
