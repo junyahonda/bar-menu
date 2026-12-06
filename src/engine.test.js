@@ -122,6 +122,18 @@ test("the menu’s listed base replaces a classic recipe default", () => {
     true,
   );
 });
+test("split-base classics preserve every expected base and recognize common brands", () => {
+  const drink = {
+    name: "Vieux Carré",
+    description: "Rittenhouse, cognac, vermouth, Bénédictine",
+  };
+  assert.ok(analyzeDrink(drink).spirits.includes("Whiskey"));
+  assert.ok(analyzeDrink(drink).spirits.includes("Brandy"));
+  assert.equal(
+    matchDrink(drink, { ...defaultProfile, avoid: ["Whiskey"] }).avoided,
+    true,
+  );
+});
 test("adjacent multiline cocktail names do not become ingredients", () => {
   const drinks = parseMenu(
     "Margarita $15\nTequila, lime\nWhiskey Sour\nBourbon, lemon, sugar\n16",

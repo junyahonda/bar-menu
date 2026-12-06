@@ -259,7 +259,7 @@ export const RECIPES = [
   ),
   recipe(
     "vieux carré|vieux carre",
-    "Whiskey",
+    "Whiskey+Brandy",
     35,
     "Strong",
     "Herbal,Spiced",
@@ -402,6 +402,13 @@ const aliases = {
     "jameson",
     "bulleit",
     "woodford",
+    "rittenhouse",
+    "makers mark",
+    "wild turkey",
+    "buffalo trace",
+    "jack daniels",
+    "suntory",
+    "nikka",
   ],
   Brandy: ["brandy", "cognac", "armagnac", "calvados", "pisco"],
   Wine: ["wine", "prosecco", "champagne", "sherry", "vermouth"],
@@ -512,14 +519,13 @@ export function analyzeDrink(drink) {
       spirit,
     ),
   );
+  const namedBases = named?.spirit.split("+") || [];
+  // Split-base classics retain all expected bases; a single listed base does
+  // not prove that another (possibly brand-named) component was omitted.
+  const inferBases = !hasListedBase || namedBases.length > 1;
   const spirits = alcoholFree
     ? ["Alcohol-free"]
-    : [
-        ...new Set([
-          ...(named && !hasListedBase ? [named.spirit] : []),
-          ...explicitSpirits,
-        ]),
-      ];
+    : [...new Set([...(inferBases ? namedBases : []), ...explicitSpirits])];
   const tags = [
     ...new Set([
       ...(named?.flavors || []),
