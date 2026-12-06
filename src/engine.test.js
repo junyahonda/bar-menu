@@ -107,8 +107,11 @@ test("substitute qualifiers do not hide alcoholic additions in the same phrase",
     true,
   );
 });
-test("a zero-proof qualifier applies to a whole conjoined drink name",()=>{
- assert.deepEqual(analyzeDrink({name:"Gin & Tonic (zero-proof)",description:""}).spirits,["Alcohol-free"]);
+test("a zero-proof qualifier applies to a whole conjoined drink name", () => {
+  assert.deepEqual(
+    analyzeDrink({ name: "Gin & Tonic (zero-proof)", description: "" }).spirits,
+    ["Alcohol-free"],
+  );
 });
 test("explicit spirit alternatives remain alcohol-free without hiding real spirit additions", () => {
   const drink = {
