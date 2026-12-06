@@ -8,6 +8,40 @@ import {
   SAMPLES,
   matchDrink,
 } from "./engine.js";
+import { MAX_MENU_TEXT } from "./menu-input.js";
+test("emoji, punctuation, and short OCR fragments never become drinks", () => {
+  for (const input of [
+    "🍸🌀✨🦖",
+    "!?!?! 💥🛸🤷",
+    "\\\n= nh A",
+    "xxxxxxxxxxxxxxxxxxxx",
+  ]) {
+    assert.deepEqual(parseMenu(input), []);
+  }
+  const drinks = parseMenu(
+    "Margarita $14\nTequila, lime, triple sec\n\\\n= nh A",
+  );
+  assert.deepEqual(
+    drinks.map((d) => d.name),
+    ["Margarita"],
+  );
+});
+test("menu text and individual drink fields have bounded lengths", () => {
+  assert.throws(
+    () => parseMenu("Margarita $14\nTequila, lime\n" + "x".repeat(50_000)),
+    /too long/,
+  );
+  assert.throws(
+    () => parseMenu("Margarita\n" + "fresh lime, ".repeat(120)),
+    /description is too long/,
+  );
+  assert.throws(
+    () => parseMenu("Blue ".repeat(30) + "$14"),
+    /name is too long/,
+  );
+  assert.throws(() => parseMenu("a".repeat(MAX_MENU_TEXT + 1)), /20,000/);
+  assert.equal(parseMenu("B-52 $10")[0].name, "B-52");
+});
 test("all three realistic menus parse with prices and ingredients", () => {
   for (const sample of SAMPLES) {
     const drinks = parseMenu(sample.text);

@@ -1,3 +1,10 @@
+import {
+  checkMenuText,
+  meaningfulDrinkName,
+  MAX_DRINK_NAME,
+  MAX_DRINK_DESCRIPTION,
+} from "./menu-input.js";
+
 export const SPIRITS = [
   "Gin",
   "Tequila",
@@ -635,7 +642,7 @@ export function rankDrinks(drinks, profile) {
     .sort((a, b) => a.avoided - b.avoided || b.score - a.score);
 }
 export function parseMenu(text) {
-  const lines = text
+  const lines = checkMenuText(text)
     .split(/\r?\n/)
     .map((l) => l.replace(/\t/g, " ").trim())
     .filter(Boolean);
@@ -709,7 +716,17 @@ export function parseMenu(text) {
     return !priced && ingredientList(line);
   };
   const flush = () => {
-    if (current?.name) drinks.push(current);
+    if (current?.name && meaningfulDrinkName(current.name)) {
+      if (current.name.length > MAX_DRINK_NAME)
+        throw new RangeError(
+          "A drink name is too long. Use 120 characters or fewer per name.",
+        );
+      if (current.description.length > MAX_DRINK_DESCRIPTION)
+        throw new RangeError(
+          "A drink description is too long. Use 1,000 characters or fewer per drink.",
+        );
+      drinks.push(current);
+    }
     current = null;
   };
   const start = (name, description = "", price = "") => {
