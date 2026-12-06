@@ -164,6 +164,17 @@ test("split-base classics preserve every expected base and recognize common bran
     true,
   );
 });
+test("fully listed split-base variations override the classic bases", () => {
+  const drink = {
+    name: "Vieux Carré",
+    description: "Rye whiskey, rum, vermouth, Bénédictine",
+  };
+  assert.ok(!analyzeDrink(drink).spirits.includes("Brandy"));
+  assert.equal(
+    matchDrink(drink, { ...defaultProfile, avoid: ["Brandy"] }).avoided,
+    false,
+  );
+});
 test("a multi-product distiller is not itself a whiskey ingredient", () => {
   const drink = {
     name: "Coffey Gimlet",
