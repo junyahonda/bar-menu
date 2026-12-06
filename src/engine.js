@@ -485,19 +485,28 @@ export function analyzeDrink(drink) {
     .sort((a, b) => b.name.length - a.name.length)
     .find(({ name }) => contains(drink.name, name))?.item;
   const text = `${drink.name} ${drink.description || ""}`;
-  const alcoholFree = aliases["Alcohol-free"].some((word) =>
-    contains(text, word),
-  );
+  const declaresAlcoholFree = (value) =>
+    aliases["Alcohol-free"].some((word) => contains(value, word));
+  // A zero-proof mixer does not make the whole cocktail alcohol-free.
+  const alcoholicText = [
+    drink.name,
+    ...(drink.description || "").split(/[,;|]/),
+  ]
+    .filter((part) => !declaresAlcoholFree(part))
+    .join(" ");
   const explicitSpirits = SPIRITS.filter(
     (spirit) =>
       spirit !== "Alcohol-free" &&
       aliases[spirit].some((word) =>
         contains(
-          spirit === "Beer" ? text.replace(/(?:ginger|root) beer/gi, "") : text,
+          spirit === "Beer"
+            ? alcoholicText.replace(/(?:ginger|root) beer/gi, "")
+            : alcoholicText,
           word,
         ),
       ),
   );
+  const alcoholFree = declaresAlcoholFree(text) && !explicitSpirits.length;
   const spirits = alcoholFree
     ? ["Alcohol-free"]
     : [...new Set([...(named ? [named.spirit] : []), ...explicitSpirits])];

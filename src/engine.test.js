@@ -76,6 +76,25 @@ test("zero-proof recipes override their alcoholic classic names", () => {
   assert.deepEqual(drink.spirits, ["Alcohol-free"]);
   assert.equal(drink.strength, "None");
 });
+test("a non-alcoholic mixer cannot hide an alcoholic base", () => {
+  const drink = {
+    name: "Bourbon Mule",
+    description: "Bourbon, non-alcoholic ginger beer, lime",
+  };
+  assert.ok(analyzeDrink(drink).spirits.includes("Whiskey"));
+  assert.notEqual(analyzeDrink(drink).strength, "None");
+  assert.equal(
+    matchDrink(drink, { ...defaultProfile, avoid: ["Whiskey"] }).avoided,
+    true,
+  );
+  assert.deepEqual(
+    analyzeDrink({
+      name: "Non-alcoholic Gin & Tonic",
+      description: "Zero-proof gin, tonic",
+    }).spirits,
+    ["Alcohol-free"],
+  );
+});
 test("unknown ingredients are transparent and every score stays bounded", () => {
   const unknown = matchDrink(
     { name: "House Special", description: "Ask your bartender" },
