@@ -50,6 +50,18 @@ test("leading abbreviations remain entries and carry their classic spirit warnin
     );
   }
 });
+test("a fully listed B&B variation replaces brandy without losing the classic fallback", () => {
+  const drink = { name: "B&B", description: "Bourbon, Bénédictine" };
+  assert.deepEqual(analyzeDrink(drink).spirits, ["Whiskey", "Liqueur"]);
+  assert.equal(
+    matchDrink(drink, { ...defaultProfile, avoid: ["Brandy"] }).avoided,
+    false,
+  );
+  assert.deepEqual(analyzeDrink({ name: "B&B" }).spirits, [
+    "Brandy",
+    "Liqueur",
+  ]);
+});
 test("non-menu prose needs drink evidence before it can become a recommendation", () => {
   assert.deepEqual(
     parseMenu("HELLO WORLD\nWelcome to the park\nOpen every day"),

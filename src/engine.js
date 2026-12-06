@@ -571,8 +571,15 @@ export function analyzeDrink(drink) {
     ),
   );
   const namedBases = named?.spirit.split("+") || [];
+  const namedPrimaryBases = namedBases.filter((spirit) =>
+    ["Gin", "Tequila", "Mezcal", "Rum", "Vodka", "Whiskey", "Brandy"].includes(
+      spirit,
+    ),
+  );
   // Infer only missing components, never override a fully listed variation.
-  const inferBases = listedBases.length < namedBases.length;
+  const inferBases = namedPrimaryBases.length
+    ? listedBases.length < namedPrimaryBases.length
+    : explicitSpirits.length === 0;
   const spirits = alcoholFree
     ? ["Alcohol-free"]
     : [...new Set([...(inferBases ? namedBases : []), ...explicitSpirits])];
