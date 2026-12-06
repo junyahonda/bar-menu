@@ -409,8 +409,21 @@ const aliases = {
     "jack daniels",
     "suntory whisky",
     "nikka whisky",
+    "suntory toki",
+    "nikka coffey malt",
+    "nikka coffey grain",
   ],
-  Brandy: ["brandy", "cognac", "armagnac", "calvados", "pisco"],
+  Brandy: [
+    "brandy",
+    "cognac",
+    "armagnac",
+    "calvados",
+    "pisco",
+    "hennessy",
+    "rémy martin",
+    "remy martin",
+    "courvoisier",
+  ],
   Wine: ["wine", "prosecco", "champagne", "sherry", "vermouth"],
   Beer: ["beer", "lager", "ipa", "stout", "pilsner", "ale"],
   Aperitif: ["aperol", "campari", "amaro", "lillet", "cocchi"],
@@ -499,7 +512,7 @@ export function analyzeDrink(drink) {
     );
   // A zero-proof mixer does not make the whole cocktail alcohol-free.
   const alcoholicText = [drink.name, drink.description || ""]
-    .flatMap((part) => part.split(/[,;|]|\s+(?:and|with|[+&])\s+/i))
+    .flatMap((part,index) => index===0 ? [part] : part.split(/[,;|]|\s+(?:and|with|[+&])\s+/i))
     .filter((part) => !declaresAlcoholFree(part))
     .join(" ");
   const explicitSpirits = SPIRITS.filter(

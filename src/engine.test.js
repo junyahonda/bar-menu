@@ -107,6 +107,9 @@ test("substitute qualifiers do not hide alcoholic additions in the same phrase",
     true,
   );
 });
+test("a zero-proof qualifier applies to a whole conjoined drink name",()=>{
+ assert.deepEqual(analyzeDrink({name:"Gin & Tonic (zero-proof)",description:""}).spirits,["Alcohol-free"]);
+});
 test("explicit spirit alternatives remain alcohol-free without hiding real spirit additions", () => {
   const drink = {
     name: "Zero-proof Paloma",
@@ -184,6 +187,22 @@ test("a multi-product distiller is not itself a whiskey ingredient", () => {
   assert.equal(
     matchDrink(drink, { ...defaultProfile, avoid: ["Whiskey"] }).avoided,
     false,
+  );
+});
+test("known whisky and cognac products remain recognized without category labels", () => {
+  for (const product of ["Suntory Toki", "Nikka Coffey Malt"]) {
+    assert.ok(
+      analyzeDrink({
+        name: "House highball",
+        description: product + ", non-alcoholic ginger beer",
+      }).spirits.includes("Whiskey"),
+    );
+  }
+  assert.ok(
+    analyzeDrink({
+      name: "Vieux Carré",
+      description: "Rye, Hennessy VS, rum",
+    }).spirits.includes("Brandy"),
   );
 });
 test("adjacent multiline cocktail names do not become ingredients", () => {
