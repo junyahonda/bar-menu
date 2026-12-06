@@ -1804,3 +1804,34 @@ dialog::backdrop {
     transition: none !important;
   }
 }
+/* Keep touch controls readable and comfortably tappable on a phone. */
+@media (max-width: 600px) {
+  .input-tabs button {
+    min-height: 44px;
+    font-size: 12px;
+  }
+  .choice {
+    min-width: 52px;
+    font-size: 12px;
+  }
+  .profile-section-title p,
+  .reason,
+  .drink-ingredients,
+  .profile-mini p {
+    font-size: 12px;
+  }
+  .primary,
+  .secondary,
+  .upload-button {
+    font-size: 13px;
+  }
+  .drink-actions .icon-button,
+  .history-card .icon-button {
+    min-width: 44px;
+    height: 44px;
+  }
+  input:not([type="range"]),
+  textarea {
+    font-size: 16px;
+  }
+}
