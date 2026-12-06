@@ -536,17 +536,14 @@ export function analyzeDrink(drink) {
   )
     .sort((a, b) => b.name.length - a.name.length)
     .find(({ name }) => contains(drink.name, name))?.item;
-  const nameText = drink.alcoholFreeSection
-    ? `${drink.name} (zero-proof)`
-    : drink.name;
-  const text = `${nameText} ${drink.description || ""}`;
+  const text = `${drink.name} ${drink.description || ""}`;
   const declaresAlcoholFree = (value) =>
     aliases["Alcohol-free"].some((word) => contains(value, word)) ||
     /\b(?:spirit|tequila|gin|whisk(?:ey|y)|rum|vodka|mezcal|bourbon|brandy)\s+(?:alternative|substitute)\b/i.test(
       value,
     );
   // A zero-proof mixer does not make the whole cocktail alcohol-free.
-  const alcoholicText = [nameText, drink.description || ""]
+  const alcoholicText = [drink.name, drink.description || ""]
     .flatMap((part, index) =>
       index === 0 ? [part] : part.split(/[,;|]|\s+(?:and|with|[+&])\s+/i),
     )
@@ -685,7 +682,7 @@ export function parseMenu(text) {
   let current = null;
   let alcoholFreeSection = false;
   const sectionHeading =
-    /^(?:cocktails?|mocktails?|classics?|signatures?|drinks?|menu|highballs?|spritz(?:es)?|zero proof|alcohol.free)$/i;
+    /^(?:(?:classic|signature|house|seasonal|tropical|alcoholic) (?:cocktails|drinks)|cocktails?|mocktails?|classics?|signatures?|drinks?|menu|highballs?|spritz(?:es)?|zero[- ]proof(?: (?:cocktails|drinks))?|alcohol.free(?: (?:cocktails|drinks))?|non.alcoholic(?: (?:cocktails|drinks))?)$/i;
   const heading = (line) =>
     sectionHeading.test(line) ||
     /^(?:nightcap|the .+ (?:bar|room|club)|prices? .*)$/i.test(line);
@@ -773,18 +770,21 @@ export function parseMenu(text) {
     flush();
     current = {
       id: crypto.randomUUID(),
-      name: name.trim(),
+      name:
+        name.trim() +
+        (alcoholFreeSection &&
+        !/zero.proof|alcohol.free|non.alcoholic|mocktail|virgin/i.test(name)
+          ? " (zero-proof)"
+          : ""),
       description,
       price,
-      ...(alcoholFreeSection ? { alcoholFreeSection: true } : {}),
     };
   };
   for (const [index, line] of lines.entries()) {
     if (heading(line)) {
       flush();
-      alcoholFreeSection = /^(?:mocktails?|zero proof|alcohol.free)$/i.test(
-        line,
-      );
+      alcoholFreeSection =
+        /^(?:mocktails?|zero[- ]proof|alcohol.free|non.alcoholic)/i.test(line);
       continue;
     }
     // Ignore an introductory venue line, but never a recognized cocktail name.

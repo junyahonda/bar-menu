@@ -79,7 +79,10 @@ test("every recognized drink-section heading is usable evidence for unpriced hou
     "MOCKTAILS",
     "MENU",
   ]) {
-    assert.equal(parseMenu(heading + "\nSunset")[0]?.name, "Sunset");
+    assert.equal(
+      parseMenu(heading + "\nSunset")[0]?.name,
+      /ZERO|ALCOHOL|MOCKTAIL/.test(heading) ? "Sunset (zero-proof)" : "Sunset",
+    );
   }
 });
 test("zero-proof sections qualify names without hiding alcoholic ingredients", () => {
@@ -90,6 +93,20 @@ test("zero-proof sections qualify names without hiding alcoholic ingredients", (
     drinks.map((d) => analyzeDrink(d).spirits),
     [["Alcohol-free"], ["Alcohol-free"], ["Gin"], ["Gin"]],
   );
+});
+test("zero-proof provenance survives drink reconstruction and separates favorite identities", () => {
+  const drinks = parseMenu("MOCKTAILS\nNegroni\nCLASSIC COCKTAILS\nNegroni");
+  assert.equal(drinks.length, 2);
+  assert.notEqual(drinks[0].name, drinks[1].name);
+  const reconstructed = ({ name, description, price }) => ({
+    name,
+    description,
+    price,
+  });
+  assert.deepEqual(analyzeDrink(reconstructed(drinks[0])).spirits, [
+    "Alcohol-free",
+  ]);
+  assert.ok(analyzeDrink(reconstructed(drinks[1])).spirits.includes("Gin"));
 });
 test("menu text and individual drink fields have bounded lengths", () => {
   assert.throws(
