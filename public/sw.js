@@ -1,13 +1,19 @@
-const CACHE = "nightcap-v1";
+const CACHE = "nightcap-__BUILD_ID__";
+// Filled with every emitted JS/CSS chunk by the production build.
+const APP_ASSETS = [];
 self.addEventListener("install", (event) => {
   event.waitUntil(
     caches
       .open(CACHE)
       .then((cache) =>
-        cache.addAll(["/", "/icon-192.png", "/manifest.webmanifest"]),
+        cache.addAll([
+          "/",
+          "/icon-192.png",
+          "/manifest.webmanifest",
+          ...APP_ASSETS,
+        ]),
       ),
   );
-  self.skipWaiting();
 });
 self.addEventListener("activate", (event) => {
   event.waitUntil(
