@@ -271,6 +271,20 @@ test("standalone modified ingredient phrases attach to the current drink", () =>
   assert.equal(drinks[0].price, "15");
   assert.match(drinks[0].description, /fresh lime juice/);
 });
+test("priced juices remain drinks while nested ingredient lists attach", () => {
+  const drinks = parseMenu(
+    "COCKTAILS\nHouse Fizz\nPineapple Juice $6\nNegroni $16\nMartini, Campari, gin\nGarden Fizz $15\nGin — elderflower cordial, lime\nLime Gimlet $14\nGin and lime",
+  );
+  assert.deepEqual(
+    drinks.map((d) => d.name),
+    ["House Fizz", "Pineapple Juice", "Negroni", "Garden Fizz", "Lime Gimlet"],
+  );
+  assert.equal(drinks[0].price, "");
+  assert.equal(drinks[1].price, "$6");
+  assert.equal(drinks[2].description, "Martini, Campari, gin");
+  assert.equal(drinks[3].description, "Gin — elderflower cordial, lime");
+  assert.equal(drinks[4].description, "Gin and lime");
+});
 test("ingredient separators and cocktail words inside ingredients do not create drinks", () => {
   const drinks = parseMenu(
     "Negroni $16\nGin – Campari – vermouth\nOld Fashioned $17\nBourbon, sugar, old fashioned bitters",

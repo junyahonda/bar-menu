@@ -666,6 +666,7 @@ export function parseMenu(text) {
       "demerara sugar",
       "aromatic bitters",
       "old fashioned bitters",
+      "martini",
     ].map(normalize),
   );
   const isIngredient = (value) => {
@@ -678,22 +679,27 @@ export function parseMenu(text) {
             /^(?:(?:white|dark|aged|fresh|dry|sweet|blended|peated|london|simple)\s+)+/,
             "",
           )
-          .replace(/\s+(?:juice|syrup|liqueur)$/, ""),
+          .replace(/\s+(?:juice|syrup|liqueur|cordial)$/, ""),
       )
     );
   };
-  const hasInlineName = (line) =>
-    separator.test(line) && !line.split(separator).every(isIngredient);
-  const descriptionLine = (line) => {
+  const ingredientList = (line) =>
+    line
+      .split(separator)
+      .flatMap((part) => part.split(/[,;]|\s+(?:and|[+&])\s+/i))
+      .every(isIngredient);
+  const hasInlineName = (line) => separator.test(line) && !ingredientList(line);
+  const descriptionLine = (line, priced = false) => {
     if (/[,;]/.test(line)) {
+      if (ingredientList(line)) return true;
       const first = normalize(line.split(/[,;]/)[0]);
       return !RECIPES.some((recipe) =>
         recipe.names.some((name) => normalize(name) === first),
       );
     }
-    if (separator.test(line)) return line.split(separator).every(isIngredient);
+    if (separator.test(line)) return ingredientList(line);
     if (knownName(line)) return false;
-    return isIngredient(line);
+    return !priced && ingredientList(line);
   };
   const flush = () => {
     if (current?.name) drinks.push(current);
@@ -750,7 +756,7 @@ export function parseMenu(text) {
       } else if (
         current &&
         !current.price &&
-        (!before || descriptionLine(before))
+        (!before || descriptionLine(before, true))
       ) {
         current.description = [current.description, before]
           .filter(Boolean)
