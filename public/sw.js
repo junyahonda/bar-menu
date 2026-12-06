@@ -6,12 +6,11 @@ self.addEventListener("install", (event) => {
     caches
       .open(CACHE)
       .then((cache) =>
-        cache.addAll([
-          "/",
-          "/icon-192.png",
-          "/manifest.webmanifest",
-          ...APP_ASSETS,
-        ]),
+        cache.addAll(
+          ["/", "/icon-192.png", "/manifest.webmanifest", ...APP_ASSETS].map(
+            (url) => new Request(url, { cache: "reload" }),
+          ),
+        ),
       ),
   );
 });
@@ -23,9 +22,9 @@ self.addEventListener("activate", (event) => {
         Promise.all(
           keys.filter((key) => key !== CACHE).map((key) => caches.delete(key)),
         ),
-      ),
+      )
+      .then(() => self.clients.claim()),
   );
-  self.clients.claim();
 });
 self.addEventListener("fetch", (event) => {
   if (
@@ -39,13 +38,15 @@ self.addEventListener("fetch", (event) => {
       .then((response) => {
         if (response.ok) {
           const copy = response.clone();
-          caches.open(CACHE).then((cache) => cache.put(event.request, copy));
+          event.waitUntil(
+            caches.open(CACHE).then((cache) => cache.put(event.request, copy)),
+          );
         }
         return response;
       })
       .catch(() =>
         caches
-          .match(event.request)
+          .match(event.request, { ignoreVary: true })
           .then(
             (cached) =>
               cached ||
