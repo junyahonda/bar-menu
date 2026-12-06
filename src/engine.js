@@ -778,6 +778,8 @@ export function parseMenu(text) {
   };
   const start = (name, description = "", price = "") => {
     flush();
+    // A section qualifier must never turn an invalid OCR fragment into a name.
+    if (!meaningfulDrinkName(name.trim())) return;
     current = {
       id: crypto.randomUUID(),
       name:

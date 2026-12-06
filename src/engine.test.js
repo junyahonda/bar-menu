@@ -17,6 +17,7 @@ test("emoji, punctuation, and short OCR fragments never become drinks", () => {
     "xxxxxxxxxxxxxxxxxxxx",
   ]) {
     assert.deepEqual(parseMenu(input), []);
+    assert.deepEqual(parseMenu("MOCKTAILS\n" + input), []);
   }
   const drinks = parseMenu(
     "Margarita $14\nTequila, lime, triple sec\n\\\n= nh A",
