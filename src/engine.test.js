@@ -122,3 +122,37 @@ test("the menu’s listed base replaces a classic recipe default", () => {
     true,
   );
 });
+test("adjacent multiline cocktail names do not become ingredients", () => {
+  const drinks = parseMenu(
+    "Margarita $15\nTequila, lime\nWhiskey Sour\nBourbon, lemon, sugar\n16",
+  );
+  assert.equal(drinks.length, 2);
+  assert.equal(drinks[1].name, "Whiskey Sour");
+  assert.equal(drinks[1].price, "16");
+  assert.equal(drinks[0].description, "Tequila, lime");
+});
+test("inline separators beat a venue header and ingredient commas", () => {
+  const drinks = parseMenu("Blue Lantern\nMargarita — Tequila, lime $15");
+  assert.equal(drinks.length, 1);
+  assert.equal(drinks[0].name, "Margarita");
+  assert.equal(drinks[0].description, "Tequila, lime");
+});
+test("numbers in cocktail names are not prices", () => {
+  const drinks = parseMenu(
+    "French 75\nGin, Champagne, lemon\nNegroni $16\nGin, Campari, vermouth",
+  );
+  assert.equal(drinks[0].name, "French 75");
+  assert.equal(drinks[0].price, "");
+  assert.equal(drinks.length, 2);
+});
+test("mixed priced and unpriced drinks are all retained", () => {
+  const drinks = parseMenu(
+    "Margarita $15\nTequila, lime\nMystery Garden\nGin, cucumber, mint\nOld Fashioned $16\nBourbon, bitters\nMartini",
+  );
+  assert.deepEqual(
+    drinks.map((d) => d.name),
+    ["Margarita", "Mystery Garden", "Old Fashioned", "Martini"],
+  );
+  assert.equal(drinks[1].price, "");
+  assert.equal(drinks[1].description, "Gin, cucumber, mint");
+});

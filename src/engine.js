@@ -619,67 +619,95 @@ export function parseMenu(text) {
     .map((l) => l.replace(/\t/g, " ").trim())
     .filter(Boolean);
   const drinks = [];
-  let pending = [];
+  let current = null;
   const heading =
     /^(cocktails?|classics?|signatures?|drinks?|menu|nightcap|highballs?|spritz(?:es)?|zero proof|alcohol.free|the .+ (?:bar|room|club)|prices? .*)$/i;
-  for (const line of lines) {
+  const separator = /\s*[|–—]\s*|\s+-\s+/;
+  const knownName = (line) =>
+    RECIPES.some((recipe) => recipe.names.some((name) => contains(line, name)));
+  const descriptionLine = (line) =>
+    /[,;]|\s[+&]\s/.test(line) ||
+    (!knownName(line) &&
+      /\b(gin|rum|vodka|tequila|mezcal|bourbon|lime|lemon|soda|bitters|mint|vermouth|whiskey|whisky|syrup|sugar|prosecco|alcohol-free)\b/i.test(
+        line,
+      ));
+  const flush = () => {
+    if (current?.name) drinks.push(current);
+    current = null;
+  };
+  const start = (name, description = "", price = "") => {
+    flush();
+    current = {
+      id: crypto.randomUUID(),
+      name: name.trim(),
+      description,
+      price,
+    };
+  };
+  for (const [index, line] of lines.entries()) {
     if (heading.test(line)) {
-      pending = [];
+      flush();
       continue;
     }
-    const price = line.match(
+    // Ignore an introductory venue line, but never a recognized cocktail name.
+    if (
+      index === 0 &&
+      !knownName(line) &&
+      !descriptionLine(line) &&
+      !/[$€£\d]|[|–—]/.test(line) &&
+      lines[1] &&
+      (knownName(lines[1]) ||
+        separator.test(lines[1]) ||
+        heading.test(lines[1]))
+    )
+      continue;
+    let price = line.match(
       /\s*(?:[.·]{2,}\s*)?(?:[$€£]\s*\d{1,3}(?:[.,]\d{2})?|\d{1,3}[.,]\d{2}|\d{1,2})\s*$/,
     );
+    // Numbers that are part of a classic name are not a bare menu price.
+    if (
+      price &&
+      !/[$€£.,]/.test(price[0]) &&
+      RECIPES.some((r) =>
+        r.names.some((name) => normalize(name) === normalize(line)),
+      )
+    )
+      price = null;
     if (price) {
       const before = line
         .slice(0, price.index)
         .replace(/[.·\s|–—-]+$/, "")
         .trim();
-      const looksDescription = /[,;]|\s[+&]\s/.test(before);
-      let name = before,
-        description = "";
-      if (pending.length && (!before || looksDescription)) {
-        name = pending[0];
-        description = [...pending.slice(1), before].filter(Boolean).join(", ");
+      const amount = price[0].replace(/^[.·\s]+/, "").trim();
+      // Explicit name/description separators take precedence over ingredient commas.
+      if (separator.test(before)) {
+        const [name, ...rest] = before.split(separator);
+        start(name, rest.join(", "), amount);
+      } else if (
+        current &&
+        !current.price &&
+        (!before || (descriptionLine(before) && !knownName(before)))
+      ) {
+        current.description = [current.description, before]
+          .filter(Boolean)
+          .join(", ");
+        current.price = amount;
+      } else if (before) {
+        start(before, "", amount);
       } else {
-        const parts = before.split(/\s*[|–—]\s*|\s+-\s+/);
-        name = parts.shift();
-        description = parts.join(", ");
+        if (current) current.price = amount;
       }
-      if (name && name.length > 1)
-        drinks.push({
-          id: crypto.randomUUID(),
-          name,
-          description,
-          price: price[0].replace(/^[.·\s]+/, "").trim(),
-        });
-      pending = [];
-    } else if (
-      drinks.length &&
-      /[,;]|\b(gin|rum|vodka|tequila|mezcal|bourbon|lime|lemon|soda|bitters|mint|vermouth|whiskey)\b/i.test(
-        line,
-      ) &&
-      !pending.length
-    ) {
-      drinks[drinks.length - 1].description += [
-        drinks[drinks.length - 1].description ? ", " : "",
-        line,
-      ].join("");
-    } else pending.push(line);
+    } else if (separator.test(line)) {
+      const [name, ...rest] = line.split(separator);
+      start(name, rest.join(", "));
+    } else if (descriptionLine(line) && !knownName(line)) {
+      if (current)
+        current.description = [current.description, line]
+          .filter(Boolean)
+          .join(", ");
+    } else start(line);
   }
-  if (!drinks.length)
-    return lines
-      .filter((l) => !heading.test(l))
-      .slice(0, 50)
-      .map((line) => {
-        const [name, ...rest] = line.split(/\s*[|–—]\s*|\s+-\s+/);
-        return {
-          id: crypto.randomUUID(),
-          name,
-          description: rest.join(", "),
-          price: "",
-        };
-      });
+  flush();
   return drinks.slice(0, 100);
 }
 export const SAMPLES = [
