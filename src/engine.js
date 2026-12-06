@@ -804,7 +804,22 @@ export function parseMenu(text) {
     } else start(line);
   }
   flush();
-  return drinks.slice(0, 100);
+  // Alphabetic prose is not necessarily a menu: require at least one menu
+  // signal, while keeping unknown house names inside a real menu editable.
+  const menuEvidence =
+    lines.some((line) =>
+      /^(?:cocktails?|mocktails?|drinks?|signatures?|classics?)$/i.test(line),
+    ) ||
+    drinks.some(
+      (drink) =>
+        drink.price ||
+        shortDrinkName(drink.name) ||
+        analyzeDrink(drink).known ||
+        /\b(?:cocktail|mocktail|fizz|sour|smash|spritz|highball|mule|gimlet|cooler|sling|tonic|toddy|punch|special)\b/i.test(
+          drink.name,
+        ),
+    );
+  return menuEvidence ? drinks.slice(0, 100) : [];
 }
 export const SAMPLES = [
   {

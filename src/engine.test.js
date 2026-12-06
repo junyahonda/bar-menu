@@ -32,6 +32,14 @@ test("established short drink names are not OCR noise or bare prices", () => {
     assert.equal(parseMenu(name + " $12")[0]?.name, name);
   }
 });
+test("non-menu prose needs drink evidence before it can become a recommendation", () => {
+  assert.deepEqual(
+    parseMenu("HELLO WORLD\nWelcome to the park\nOpen every day"),
+    [],
+  );
+  assert.equal(parseMenu("North Star $15")[0].name, "North Star");
+  assert.equal(parseMenu("COCKTAILS\nNorth Star")[0].name, "North Star");
+});
 test("menu text and individual drink fields have bounded lengths", () => {
   assert.throws(
     () => parseMenu("Margarita $14\nTequila, lime\n" + "x".repeat(50_000)),
