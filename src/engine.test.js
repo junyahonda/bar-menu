@@ -81,6 +81,33 @@ test("partial classic lists retain secondary categories without restoring replac
     ["Tequila", "Aperitif"],
   );
 });
+test("alcohol-free replacements suppress inferred categories but never explicit alcoholic additions", () => {
+  for (const [drink, spirit] of [
+    [
+      {
+        name: "Aperol Spritz",
+        description: "Aperol, non-alcoholic prosecco, soda",
+      },
+      "Wine",
+    ],
+    [
+      { name: "B&B", description: "cognac, alcohol-free herbal liqueur" },
+      "Liqueur",
+    ],
+    [
+      { name: "Vieux Carré", description: "rye, non-alcoholic brandy" },
+      "Brandy",
+    ],
+  ]) {
+    assert.ok(!analyzeDrink(drink).spirits.includes(spirit));
+  }
+  assert.ok(
+    analyzeDrink({
+      name: "Aperol Spritz",
+      description: "Aperol, non-alcoholic prosecco, white wine",
+    }).spirits.includes("Wine"),
+  );
+});
 test("non-menu prose needs drink evidence before it can become a recommendation", () => {
   assert.deepEqual(
     parseMenu("HELLO WORLD\nWelcome to the park\nOpen every day"),
